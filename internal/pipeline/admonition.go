@@ -25,12 +25,16 @@ const (
 	AdmonitionCaution
 )
 
+// admonitionLabelExpr is the label grammar shared by the alert marker and
+// the custom label validator: a letter followed by letters, digits,
+// underscores, or hyphens.
+const admonitionLabelExpr = `[A-Za-z][A-Za-z0-9_-]*`
+
 // admonitionLabelMaxLength caps custom label length.
 const admonitionLabelMaxLength = 64
 
-// admonitionLabelPattern matches a usable custom label: a letter followed
-// by letters, digits, underscores, or hyphens.
-var admonitionLabelPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
+// admonitionLabelPattern matches a usable custom label.
+var admonitionLabelPattern = regexp.MustCompile(`^` + admonitionLabelExpr + `$`)
 
 // kindDefinition holds the canonical label, CSS class, and default title
 // of an admonition kind. Index matches the AdmonitionKind value.
@@ -239,6 +243,15 @@ func NewAdmonition(kind AdmonitionKind, title string) *Admonition {
 // label is slugified at render time and the title stays raw until escaped.
 func NewCustomAdmonition(label, title string) *Admonition {
 	return &Admonition{Label: label, Title: title}
+}
+
+// newAdmonitionForLabel returns the node for a resolved label. custom is
+// empty for canonical kinds and wins over kind otherwise.
+func newAdmonitionForLabel(kind AdmonitionKind, custom, title string) *Admonition {
+	if custom != "" {
+		return NewCustomAdmonition(custom, title)
+	}
+	return NewAdmonition(kind, title)
 }
 
 // admonitionHTMLRenderer renders Admonition nodes as semantic HTML boxes.

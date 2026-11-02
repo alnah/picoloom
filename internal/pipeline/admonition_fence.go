@@ -125,10 +125,7 @@ func parseFenceOpenLine(line []byte, offset int) (*Admonition, bool) {
 	if !ok {
 		return nil, false
 	}
-	if custom != "" {
-		return NewCustomAdmonition(custom, title), true
-	}
-	return NewAdmonition(kind, title), true
+	return newAdmonitionForLabel(kind, custom, title), true
 }
 
 // isFenceCloseLine reports whether the line is a closing fence: a colon run

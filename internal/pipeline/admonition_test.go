@@ -21,41 +21,32 @@ import (
 func renderAdmonitionNode(t *testing.T, kind pipeline.AdmonitionKind, title, body string) string {
 	t.Helper()
 
-	markdown := goldmark.New(
-		goldmark.WithExtensions(pipeline.AdmonitionExtension),
-		goldmark.WithRendererOptions(html.WithXHTML(), html.WithHardWraps()),
-	)
-	doc := ast.NewDocument()
-	node := pipeline.NewAdmonition(kind, title)
-	if body != "" {
-		paragraph := ast.NewParagraph()
-		paragraph.AppendChild(paragraph, ast.NewString([]byte(body)))
-		node.AppendChild(node, paragraph)
-	}
-	doc.AppendChild(doc, node)
-
-	var buf bytes.Buffer
-	if err := markdown.Renderer().Render(&buf, nil, doc); err != nil {
-		t.Fatalf("render admonition: %v", err)
-	}
-	return buf.String()
+	return renderAdmonitionAST(t, pipeline.NewAdmonition(kind, title), body)
 }
 
 // renderCustomAdmonitionNode renders a hand-built custom Admonition node.
 func renderCustomAdmonitionNode(t *testing.T, label, title, body string) string {
 	t.Helper()
 
-	markdown := goldmark.New(
-		goldmark.WithExtensions(pipeline.AdmonitionExtension),
-		goldmark.WithRendererOptions(html.WithXHTML(), html.WithHardWraps()),
-	)
-	doc := ast.NewDocument()
-	node := pipeline.NewCustomAdmonition(label, title)
+	return renderAdmonitionAST(t, pipeline.NewCustomAdmonition(label, title), body)
+}
+
+// renderAdmonitionAST renders a hand-built admonition node through the
+// public extension renderer.
+func renderAdmonitionAST(t *testing.T, node *pipeline.Admonition, body string) string {
+	t.Helper()
+
 	if body != "" {
 		paragraph := ast.NewParagraph()
 		paragraph.AppendChild(paragraph, ast.NewString([]byte(body)))
 		node.AppendChild(node, paragraph)
 	}
+
+	markdown := goldmark.New(
+		goldmark.WithExtensions(pipeline.AdmonitionExtension),
+		goldmark.WithRendererOptions(html.WithXHTML(), html.WithHardWraps()),
+	)
+	doc := ast.NewDocument()
 	doc.AppendChild(doc, node)
 
 	var buf bytes.Buffer

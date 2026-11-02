@@ -11,8 +11,8 @@ import (
 )
 
 // alertMarkerPattern matches a GitHub-style alert marker with an optional
-// plain-text title on the same line. The label charset allows custom types.
-var alertMarkerPattern = regexp.MustCompile(`^\[!([A-Za-z][A-Za-z0-9_-]*)\](?:[ \t]+(.+))?$`)
+// plain-text title on the same line. The label grammar allows custom types.
+var alertMarkerPattern = regexp.MustCompile(`^\[!(` + admonitionLabelExpr + `)\](?:[ \t]+(.+))?$`)
 
 // NewAdmonitionQuoteTransformer returns an AST transformer that converts
 // marked blockquotes into Admonition nodes.
@@ -83,10 +83,7 @@ func parseAlertMarker(paragraph *gast.Paragraph, source []byte) (*Admonition, bo
 		return nil, false
 	}
 	title := strings.TrimSpace(string(matches[2]))
-	if custom != "" {
-		return NewCustomAdmonition(custom, title), true
-	}
-	return NewAdmonition(kind, title), true
+	return newAdmonitionForLabel(kind, custom, title), true
 }
 
 // stripAlertMarkerLine removes the inline nodes of the marker line,
