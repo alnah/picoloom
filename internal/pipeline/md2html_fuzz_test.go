@@ -22,7 +22,15 @@ func FuzzGoldmarkConverterToHTML(f *testing.F) {
 		"::: tip\nBody.\n:::",
 		":::: note\n::: tip\nNested.\n:::\n::::",
 		"::: bogus\nBody.\n:::",
+		"::: error\nBody.\n:::",
+		"::: error Custom title\nBody.\n:::",
+		"::: title\nBody.\n:::",
+		"::: 123\nBody.",
 		":::note\nBody.",
+		"> [!ERROR]\n> Custom.",
+		"> [!ERROR] Custom title\n> Body.",
+		"> [!1BAD]\n> Body.",
+		"> [!<script>]\n> Body.",
 		"> > [!NOTE]\n> > Inner.",
 	}
 	for _, seed := range seeds {

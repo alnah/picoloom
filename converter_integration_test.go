@@ -364,6 +364,9 @@ func TestIntegration_AdmonitionsPDF(t *testing.T) {
 > [!CAUTION]
 > Caution body.
 
+> [!ERROR]
+> Custom body.
+
 ::: note
 > [!TIP]
 > Nested body.

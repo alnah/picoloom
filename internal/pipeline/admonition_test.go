@@ -41,6 +41,30 @@ func renderAdmonitionNode(t *testing.T, kind pipeline.AdmonitionKind, title, bod
 	return buf.String()
 }
 
+// renderCustomAdmonitionNode renders a hand-built custom Admonition node.
+func renderCustomAdmonitionNode(t *testing.T, label, title, body string) string {
+	t.Helper()
+
+	markdown := goldmark.New(
+		goldmark.WithExtensions(pipeline.AdmonitionExtension),
+		goldmark.WithRendererOptions(html.WithXHTML(), html.WithHardWraps()),
+	)
+	doc := ast.NewDocument()
+	node := pipeline.NewCustomAdmonition(label, title)
+	if body != "" {
+		paragraph := ast.NewParagraph()
+		paragraph.AppendChild(paragraph, ast.NewString([]byte(body)))
+		node.AppendChild(node, paragraph)
+	}
+	doc.AppendChild(doc, node)
+
+	var buf bytes.Buffer
+	if err := markdown.Renderer().Render(&buf, nil, doc); err != nil {
+		t.Fatalf("render admonition: %v", err)
+	}
+	return buf.String()
+}
+
 func TestAdmonitionKind_ClassName_DefaultTitle(t *testing.T) {
 	tests := []struct {
 		kind       pipeline.AdmonitionKind
@@ -119,6 +143,134 @@ func TestAdmonition_Dump(t *testing.T) {
 		if !strings.Contains(dump, want) {
 			t.Fatalf("dump = %q, want it to contain %q", dump, want)
 		}
+	}
+}
+
+func TestAdmonition_TypeClassDisplayTitle(t *testing.T) {
+	node := pipeline.NewAdmonition(pipeline.AdmonitionTip, "")
+	if got := node.TypeClass(); got != "admonition-tip" {
+		t.Errorf("TypeClass() = %q, want %q", got, "admonition-tip")
+	}
+	if got := node.DisplayTitle(); got != "Tip" {
+		t.Errorf("DisplayTitle() = %q, want %q", got, "Tip")
+	}
+
+	titled := pipeline.NewAdmonition(pipeline.AdmonitionNote, "Custom")
+	if got := titled.DisplayTitle(); got != "Custom" {
+		t.Errorf("DisplayTitle() = %q, want %q", got, "Custom")
+	}
+}
+
+func TestAdmonitionCustom_TypeClassDisplayTitle(t *testing.T) {
+	tests := []struct {
+		label     string
+		wantClass string
+		wantTitle string
+	}{
+		{"error", "admonition-error", "Error"},
+		{"myError", "admonition-myerror", "MyError"},
+		{"a-b_c", "admonition-a-b_c", "A-b_c"},
+		{"ERROR", "admonition-error", "ERROR"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.label, func(t *testing.T) {
+			node := pipeline.NewCustomAdmonition(tt.label, "")
+			if got := node.TypeClass(); got != tt.wantClass {
+				t.Errorf("TypeClass() = %q, want %q", got, tt.wantClass)
+			}
+			if got := node.DisplayTitle(); got != tt.wantTitle {
+				t.Errorf("DisplayTitle() = %q, want %q", got, tt.wantTitle)
+			}
+		})
+	}
+}
+
+func TestAdmonitionCustom_ExplicitTitle(t *testing.T) {
+	node := pipeline.NewCustomAdmonition("error", "Custom title")
+	if got := node.DisplayTitle(); got != "Custom title" {
+		t.Errorf("DisplayTitle() = %q, want %q", got, "Custom title")
+	}
+}
+
+func TestAdmonitionCustom_ReservedClass(t *testing.T) {
+	tests := []string{"title", "-note-", "info"}
+
+	for _, label := range tests {
+		t.Run(label, func(t *testing.T) {
+			node := pipeline.NewCustomAdmonition(label, "")
+			if got := node.TypeClass(); got != "admonition-custom" {
+				t.Errorf("TypeClass() = %q, want %q", got, "admonition-custom")
+			}
+		})
+	}
+}
+
+func TestAdmonitionCustom_SanitizesClass(t *testing.T) {
+	tests := []struct {
+		label     string
+		wantClass string
+	}{
+		{`evil" onmouseover="x`, "admonition-evil-onmouseover-x"},
+		{`"`, "admonition-custom"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.label, func(t *testing.T) {
+			node := pipeline.NewCustomAdmonition(tt.label, "")
+			if got := node.TypeClass(); got != tt.wantClass {
+				t.Errorf("TypeClass() = %q, want %q", got, tt.wantClass)
+			}
+		})
+	}
+}
+
+func TestAdmonitionCustom_Dump(t *testing.T) {
+	node := pipeline.NewCustomAdmonition("error", "")
+
+	readEnd, writeEnd, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("os.Pipe: %v", err)
+	}
+	oldStdout := os.Stdout
+	os.Stdout = writeEnd
+	t.Cleanup(func() { os.Stdout = oldStdout })
+
+	node.Dump(nil, 0)
+	if err := writeEnd.Close(); err != nil {
+		t.Fatalf("close pipe: %v", err)
+	}
+	os.Stdout = oldStdout
+
+	out, err := io.ReadAll(readEnd)
+	if err != nil {
+		t.Fatalf("read dump: %v", err)
+	}
+	_ = readEnd.Close()
+
+	if dump := string(out); !strings.Contains(dump, "error") {
+		t.Fatalf("dump = %q, want it to contain %q", dump, "error")
+	}
+}
+
+func TestAdmonitionCustom_Renderer(t *testing.T) {
+	got := renderCustomAdmonitionNode(t, "error", "", "Body.")
+	want := "<div class=\"admonition admonition-error\" role=\"note\">\n" +
+		"<p class=\"admonition-title\">Error</p>\n" +
+		"<p>Body.</p>\n" +
+		"</div>\n"
+	if got != want {
+		t.Fatalf("render = %q, want %q", got, want)
+	}
+}
+
+func TestAdmonitionCustom_RendererEscapesTitle(t *testing.T) {
+	got := renderCustomAdmonitionNode(t, "error", `<script>alert("x") & 1</script>`, "")
+	want := "<div class=\"admonition admonition-error\" role=\"note\">\n" +
+		"<p class=\"admonition-title\">&lt;script&gt;alert(&quot;x&quot;) &amp; 1&lt;/script&gt;</p>\n" +
+		"</div>\n"
+	if got != want {
+		t.Fatalf("render = %q, want %q", got, want)
 	}
 }
 
@@ -237,5 +389,63 @@ func TestAdmonitionEndToEnd_EscapesTitle(t *testing.T) {
 	want := `<p class="admonition-title">&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;</p>`
 	if !strings.Contains(got, want) {
 		t.Fatalf("ToHTML = %q, want it to contain %q", got, want)
+	}
+}
+
+func TestAdmonitionEndToEnd_CustomLabels(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+		want   string
+	}{
+		{
+			name:   "quote custom",
+			source: "> [!ERROR]\n> Body.",
+			want: "<div class=\"admonition admonition-error\" role=\"note\">\n" +
+				"<p class=\"admonition-title\">ERROR</p>\n" +
+				"<p>Body.</p>\n" +
+				"</div>\n",
+		},
+		{
+			name:   "fence custom",
+			source: "::: error\nBody.\n:::",
+			want: "<div class=\"admonition admonition-error\" role=\"note\">\n" +
+				"<p class=\"admonition-title\">Error</p>\n" +
+				"<p>Body.</p>\n" +
+				"</div>\n",
+		},
+		{
+			name:   "custom explicit title",
+			source: "> [!myError] Custom title\n> Body.",
+			want: "<div class=\"admonition admonition-myerror\" role=\"note\">\n" +
+				"<p class=\"admonition-title\">Custom title</p>\n" +
+				"<p>Body.</p>\n" +
+				"</div>\n",
+		},
+		{
+			name:   "reserved label",
+			source: "::: title\nBody.\n:::",
+			want: "<div class=\"admonition admonition-custom\" role=\"note\">\n" +
+				"<p class=\"admonition-title\">Title</p>\n" +
+				"<p>Body.</p>\n" +
+				"</div>\n",
+		},
+		{
+			name:   "alias stays canonical",
+			source: "> [!info]\n> Body.",
+			want: "<div class=\"admonition admonition-note\" role=\"note\">\n" +
+				"<p class=\"admonition-title\">Note</p>\n" +
+				"<p>Body.</p>\n" +
+				"</div>\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := convertAdmonitionHTML(t, tt.source)
+			if !strings.Contains(got, tt.want) {
+				t.Fatalf("ToHTML = %q, want it to contain %q", got, tt.want)
+			}
+		})
 	}
 }

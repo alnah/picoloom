@@ -1,6 +1,7 @@
 package pipeline_test
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -95,13 +96,41 @@ func TestAdmonitionFenceParser_Nested(t *testing.T) {
 	}
 }
 
-func TestAdmonitionFenceParser_UnknownTypePassthrough(t *testing.T) {
-	source := "::: bogus\nBody.\n:::"
+func TestAdmonitionFenceParser_ConvertsUnknownType(t *testing.T) {
+	tests := []struct {
+		name      string
+		source    string
+		wantClass string
+		wantTitle string
+	}{
+		{
+			name:      "custom label",
+			source:    "::: bogus\nBody.\n:::",
+			wantClass: "bogus",
+			wantTitle: "Bogus",
+		},
+		{
+			name:      "custom label with title",
+			source:    "::: error Custom title\nBody.\n:::",
+			wantClass: "error",
+			wantTitle: "Custom title",
+		},
+		{
+			name:      "reserved label",
+			source:    "::: title\nBody.\n:::",
+			wantClass: "custom",
+			wantTitle: "Title",
+		},
+	}
 
-	got := renderTestMarkdown(t, newAdmonitionTestMarkdown(), source)
-	want := renderTestMarkdown(t, newPlainTestMarkdown(), source)
-	if got != want {
-		t.Fatalf("render = %q, want passthrough %q", got, want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := renderTestMarkdown(t, newAdmonitionTestMarkdown(), tt.source)
+			want := expectedAdmonitionHTML(tt.wantClass, tt.wantTitle, "<p>Body.</p>\n")
+			if got != want {
+				t.Fatalf("render = %q, want %q", got, want)
+			}
+		})
 	}
 }
 
@@ -148,6 +177,9 @@ func TestAdmonitionFenceParser_MalformedPassthrough(t *testing.T) {
 		{"two colons", "::"},
 		{"no space", ":::note\nBody."},
 		{"trailing space only", "::: \nBody."},
+		{"digit first", "::: 123\nBody."},
+		{"underscore first", "::: _note\nBody."},
+		{"label too long", "::: " + strings.Repeat("a", 65) + "\nBody."},
 	}
 
 	for _, tt := range tests {

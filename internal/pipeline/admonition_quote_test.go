@@ -121,13 +121,64 @@ func TestAdmonitionQuoteTransformer_CustomTitle(t *testing.T) {
 	}
 }
 
-func TestAdmonitionQuoteTransformer_PreservesUnknownType(t *testing.T) {
-	source := "> [!BOGUS]\n> Body."
+func TestAdmonitionQuoteTransformer_ConvertsUnknownType(t *testing.T) {
+	tests := []struct {
+		name      string
+		source    string
+		wantClass string
+		wantTitle string
+	}{
+		{
+			name:      "custom label",
+			source:    "> [!BOGUS]\n> Body.",
+			wantClass: "bogus",
+			wantTitle: "BOGUS",
+		},
+		{
+			name:      "custom label with title",
+			source:    "> [!ERROR] Custom title\n> Body.",
+			wantClass: "error",
+			wantTitle: "Custom title",
+		},
+		{
+			name:      "reserved label",
+			source:    "> [!title]\n> Body.",
+			wantClass: "custom",
+			wantTitle: "Title",
+		},
+	}
 
-	got := renderTestMarkdown(t, newAdmonitionTestMarkdown(), source)
-	want := renderTestMarkdown(t, newPlainTestMarkdown(), source)
-	if got != want {
-		t.Fatalf("render = %q, want passthrough %q", got, want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := renderTestMarkdown(t, newAdmonitionTestMarkdown(), tt.source)
+			want := expectedAdmonitionHTML(tt.wantClass, tt.wantTitle, "<p>Body.</p>\n")
+			if got != want {
+				t.Fatalf("render = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestAdmonitionQuoteTransformer_InvalidLabelPassthrough(t *testing.T) {
+	longLabel := strings.Repeat("a", 65)
+	tests := []struct {
+		name   string
+		source string
+	}{
+		{"digit first", "> [!1BAD]\n> Body."},
+		{"html label", "> [!<script>]\n> Body."},
+		{"space in label", "> [!BAD LABEL]\n> Body."},
+		{"label too long", "> [!" + longLabel + "]\n> Body."},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := renderTestMarkdown(t, newAdmonitionTestMarkdown(), tt.source)
+			want := renderTestMarkdown(t, newPlainTestMarkdown(), tt.source)
+			if got != want {
+				t.Fatalf("render = %q, want passthrough %q", got, want)
+			}
+		})
 	}
 }
 
