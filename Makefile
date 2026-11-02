@@ -77,8 +77,8 @@ lint: ## Run golangci-lint
 	fi
 	golangci-lint run
 
-sec: ## Run gosec security scanner
-	go tool gosec ./...
+sec: ## Run gosec security scanner (uses the go.mod toolchain)
+	GOTOOLCHAIN=go$$(go list -m -f '{{.GoVersion}}') go tool gosec ./...
 
 check: fmt vet lint sec test ## Run all checks (unit tests only)
 
