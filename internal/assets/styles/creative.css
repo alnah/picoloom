@@ -71,12 +71,22 @@
   --cover-logo-radius: 8px;
 }
 
-/* Admonitions - accents from the theme semantic palette */
-.admonition-note      { --admonition-accent: var(--color-accent-fg); }
-.admonition-tip       { --admonition-accent: var(--color-success-fg); }
-.admonition-important { --admonition-accent: var(--color-accent-emphasis); }
-.admonition-warning   { --admonition-accent: var(--color-attention-fg); }
-.admonition-caution   { --admonition-accent: var(--color-danger-fg); }
+/* Admonitions - rounded tinted cards with a left accent bar */
+.admonition {
+  --admonition-bg: #f3f6f1;
+  border: 1px solid var(--border-light);
+  border-left: 4px solid var(--admonition-accent);
+  border-radius: 0.5em;
+  background: var(--admonition-bg);
+  padding: 0.8em 1em;
+  margin: 1.2em 0;
+}
+
+.admonition-note      { --admonition-accent: var(--color-accent-fg);      --admonition-bg: #eef4ea; }
+.admonition-tip       { --admonition-accent: var(--color-success-fg);     --admonition-bg: #edf2e9; }
+.admonition-important { --admonition-accent: var(--color-accent-emphasis); --admonition-bg: #eef4ea; }
+.admonition-warning   { --admonition-accent: var(--color-attention-fg);   --admonition-bg: #f7f2e7; }
+.admonition-caution   { --admonition-accent: var(--color-danger-fg);      --admonition-bg: #f7ecec; }
 
 /* 2. RESET AND BASE STYLES */
 * {
