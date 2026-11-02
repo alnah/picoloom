@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-11-02
+
 ### New Features
 
 - Custom admonition labels: any label matching `[A-Za-z][A-Za-z0-9_-]*` becomes an `admonition-<label>` box in both blockquote alerts and `:::` fences, with the label as the default title. Labels outside the grammar stay passthrough. See [Admonitions](README.md#admonitions).
@@ -14,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Unknown admonition labels no longer stay blockquotes or paragraphs; they render as custom admonition boxes. Built-in types, aliases, and their styling are unchanged.
+- Creative theme admonitions render as rounded tinted cards with a left accent bar, closer to the Obsidian default style.
 
 ## [2.2.0] - 2026-09-29
 
