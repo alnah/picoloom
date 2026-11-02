@@ -143,7 +143,7 @@ Use `Input.HTMLOnly: true` to skip PDF generation and only produce HTML.
 - **Signatures** - Name, title, email, photo, links
 - **Footers** - Page numbers, dates, status text
 - **Watermarks** - Diagonal background text (BRAND, etc.)
-- **Admonitions** - Obsidian alerts and Pandoc fences, with types, nesting, and custom accents ([syntax](#admonitions))
+- **Admonitions** - Obsidian alerts and Pandoc fences, with built-in and custom types, nesting, and custom accents ([syntax](#admonitions))
 
 <details>
 <summary>Admonitions</summary>
@@ -178,15 +178,21 @@ Body text.
 | `warning` | - | Warning |
 | `caution` | `danger` | Caution |
 
+Any other label matching `[A-Za-z][A-Za-z0-9_-]*` (up to 64 characters) becomes a custom type in both syntaxes. Custom boxes use the class `admonition-<label>` in lowercase and the label as the default title, first letter uppercased: `> [!ERROR]` renders `admonition-error` with title `ERROR`, and `::: myType` renders `admonition-mytype` with title `MyType`.
+
 Custom accents override a single variable per type in your CSS:
 
 ```css
 .admonition-note {
   --admonition-accent: #8250df;
 }
+
+.admonition-error {
+  --admonition-accent: #cf222e;
+}
 ```
 
-Types are case-insensitive. Titles are plain text, taken from the first line, and HTML-escaped. An unknown alert type stays a regular blockquote; an unknown fence type stays a paragraph.
+Types are case-insensitive. Titles are plain text, taken from the first line, and HTML-escaped. A label outside the grammar stays a regular blockquote or paragraph.
 
 </details>
 
