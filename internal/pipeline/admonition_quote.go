@@ -11,8 +11,8 @@ import (
 )
 
 // alertMarkerPattern matches a GitHub-style alert marker with an optional
-// plain-text title on the same line.
-var alertMarkerPattern = regexp.MustCompile(`^\[!([A-Za-z]+)\](?:[ \t]+(.+))?$`)
+// plain-text title on the same line. The label charset allows custom types.
+var alertMarkerPattern = regexp.MustCompile(`^\[!([A-Za-z][A-Za-z0-9_-]*)\](?:[ \t]+(.+))?$`)
 
 // NewAdmonitionQuoteTransformer returns an AST transformer that converts
 // marked blockquotes into Admonition nodes.
@@ -48,7 +48,7 @@ func replaceBlockQuoteWithAdmonition(quote *gast.Blockquote, source []byte) {
 	if !ok {
 		return
 	}
-	kind, title, ok := parseAlertMarker(paragraph, source)
+	admonition, ok := parseAlertMarker(paragraph, source)
 	if !ok {
 		return
 	}
@@ -58,7 +58,6 @@ func replaceBlockQuoteWithAdmonition(quote *gast.Blockquote, source []byte) {
 		quote.RemoveChild(quote, paragraph)
 	}
 
-	admonition := NewAdmonition(kind, title)
 	for child := quote.FirstChild(); child != nil; {
 		next := child.NextSibling()
 		quote.RemoveChild(quote, child)
@@ -70,20 +69,24 @@ func replaceBlockQuoteWithAdmonition(quote *gast.Blockquote, source []byte) {
 	parent.ReplaceChild(parent, quote, admonition)
 }
 
-// parseAlertMarker extracts the kind and title from the first line of the
+// parseAlertMarker returns the admonition node for the first line of the
 // paragraph. The line is read from the source so the title stays plain text.
-func parseAlertMarker(paragraph *gast.Paragraph, source []byte) (AdmonitionKind, string, bool) {
+func parseAlertMarker(paragraph *gast.Paragraph, source []byte) (*Admonition, bool) {
 	line := paragraph.Lines().At(0)
 	trimmed := bytes.TrimSpace(line.Value(source))
 	matches := alertMarkerPattern.FindSubmatch(trimmed)
 	if matches == nil {
-		return AdmonitionNote, "", false
+		return nil, false
 	}
-	kind, ok := parseAdmonitionKind(string(matches[1]))
+	kind, custom, ok := parseAdmonitionLabel(string(matches[1]))
 	if !ok {
-		return AdmonitionNote, "", false
+		return nil, false
 	}
-	return kind, strings.TrimSpace(string(matches[2])), true
+	title := strings.TrimSpace(string(matches[2]))
+	if custom != "" {
+		return NewCustomAdmonition(custom, title), true
+	}
+	return NewAdmonition(kind, title), true
 }
 
 // stripAlertMarkerLine removes the inline nodes of the marker line,

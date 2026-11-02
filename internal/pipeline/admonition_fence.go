@@ -29,11 +29,11 @@ func (b *admonitionFenceParser) Trigger() []byte {
 func (b *admonitionFenceParser) Open(parent gast.Node, reader text.Reader, pc parser.Context) (gast.Node, parser.State) {
 	line, _ := reader.PeekLine()
 	_, pos := util.IndentWidth(line, reader.LineOffset())
-	kind, title, ok := parseFenceOpenLine(line, pos)
+	node, ok := parseFenceOpenLine(line, pos)
 	if !ok {
 		return nil, parser.NoChildren
 	}
-	return NewAdmonition(kind, title), parser.NoChildren
+	return node, parser.NoChildren
 }
 
 // Continue implements parser.BlockParser. Only the innermost open fence may
@@ -97,21 +97,22 @@ func (b *admonitionFenceParser) CanAcceptIndentedLine() bool {
 	return false
 }
 
-// parseFenceOpenLine reports the kind and title when the line opens a fence.
-// A space is required between the colon run and the type.
-func parseFenceOpenLine(line []byte, offset int) (AdmonitionKind, string, bool) {
+// parseFenceOpenLine returns the admonition node opened by the line, or
+// false when the line is not a valid opening. A space is required between
+// the colon run and the type.
+func parseFenceOpenLine(line []byte, offset int) (*Admonition, bool) {
 	colons := fenceColonRun(line, offset)
 	if colons < admonitionFenceMinLength {
-		return AdmonitionNote, "", false
+		return nil, false
 	}
 
 	rest := line[offset+colons:]
 	if len(rest) == 0 || (rest[0] != ' ' && rest[0] != '\t') {
-		return AdmonitionNote, "", false
+		return nil, false
 	}
 	rest = bytes.TrimSpace(rest)
 	if len(rest) == 0 {
-		return AdmonitionNote, "", false
+		return nil, false
 	}
 
 	label := rest
@@ -120,11 +121,14 @@ func parseFenceOpenLine(line []byte, offset int) (AdmonitionKind, string, bool) 
 		label = rest[:idx]
 		title = strings.TrimSpace(string(rest[idx+1:]))
 	}
-	kind, ok := parseAdmonitionKind(string(label))
+	kind, custom, ok := parseAdmonitionLabel(string(label))
 	if !ok {
-		return AdmonitionNote, "", false
+		return nil, false
 	}
-	return kind, title, true
+	if custom != "" {
+		return NewCustomAdmonition(custom, title), true
+	}
+	return NewAdmonition(kind, title), true
 }
 
 // isFenceCloseLine reports whether the line is a closing fence: a colon run
